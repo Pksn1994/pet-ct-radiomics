@@ -208,6 +208,16 @@ These measurements describe different sets of voxels from the same region. They 
 
 The current CT comparison is saved in `results_defaced/ct_feature_sensitivity_linear.csv`. The older `ct_region_statistics.csv` and `ct_feature_sensitivity.csv`, if present, use the earlier CT processing and include Region 5. They are diagnostic or superseded outputs and should not be used as the current CT findings. Running `inspect_images.py` still regenerates the older CT summary, so the separate linear comparison script is required for the current CT results.
 
+![CT measurements after mask changes](results_defaced/ct_feature_sensitivity_linear.png)
+
+Mean and median CT intensity increased after shrinking and decreased
+after expanding in both regions. Expanding Region 3 also lowered its
+minimum intensity and increased its standard deviation.
+
+These are signed differences in CT intensity units, not percentages.
+The panels use different vertical scales. The results describe two
+regions from one scan.
+
 ## Running the workflow
 
 The scripts currently expect this specific study. The input data folders are beside the scripts in the main project folder.
