@@ -226,3 +226,27 @@ Earlier files at the repository root belong to the previously prepared NIfTI ana
 - Consolidate the recovery scripts and archive superseded outputs.
 - Extract additional radiomic features using recorded settings.
 - Extend the analysis to more patients and compare preprocessing choices.
+
+## Comparing PET measurements after mask changes
+
+I repeated the mask experiment using the mean, median, maximum, and
+standard deviation of SUV for Regions 1, 3, and 5.
+
+![PET feature sensitivity](results_defaced/pet_feature_sensitivity.png)
+
+The median changed more than the mean in all three regions, for both
+shrinking and expanding. Maximum SUV stayed unchanged because a
+highest-value voxel remained inside each smaller mask and no higher
+value was added by expansion. This does not show that maximum SUV
+is generally robust to segmentation changes.
+
+Standard deviation changed in different directions across the regions.
+The smaller masks also contained fewer voxels, especially Region 1,
+which was reduced from 103 to 19 voxels.
+
+These results describe three regions from one scan. The full values
+and percentage changes are saved in
+`results_defaced/pet_feature_sensitivity.csv`.
+
+I used `compare_pet_features.py` to calculate the measurements and
+`plot_feature_sensitivity.py` to make the figure.
