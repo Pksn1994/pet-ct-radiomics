@@ -1,0 +1,12 @@
+Patient: PETCT_0011f3deaf
+Input study: /mnt/c/Users/snpra/Desktop/Research Projects/pet-ct-radiomics/nifti_defaced/PETCT_0011f3deaf/1.3.6.1.4.1.14519.5.2.1.4219.6651.389860614478618826979455610445
+Source: IDC defaced DICOM, converted locally.
+SUV file: SUV_series_start.nii.gz
+SUV reference: SeriesTime, checked against earliest AcquisitionTime.
+Included original region IDs: 1, 3, 5. Excluded: 2, 4 (defacing).
+Overview figures and region_locations.csv retain all five regions for context.
+Pooled PET statistics and histogram include only Regions 1, 3, 5.
+Slice voxel counts describe the supplied full segmentation.
+Sensitivity CSV contains selected regions only.
+Dilation may include neighbouring or defaced voxels and needs visual review.
+This conversion does not reproduce the original NIfTI SUV values.
