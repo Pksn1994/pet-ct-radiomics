@@ -1,4 +1,8 @@
-"""Inspect one PET/CT study and explore changes to its segmentation mask."""
+"""Analyse selected regions of the converted defaced study.
+
+Regions 2 and 4 are excluded because defacing removed image content.
+The original inspect_images.py and its results are kept separately.
+"""
 
 import csv
 from pathlib import Path
@@ -14,7 +18,7 @@ from scipy import ndimage
 def load_images(data_dir):
     print("Data folder:", data_dir)
     print("Folder exists:", data_dir.is_dir())
-    pet_path = data_dir / "SUV.nii.gz"
+    pet_path = data_dir / "SUV_series_start.nii.gz"
     pet_image = nib.load(pet_path)
 
     print("PET dimensions:", pet_image.shape)
@@ -43,7 +47,15 @@ def save_mask_statistics(pet_image, mask_image, project_dir):
     print("Mask labels:", np.unique(mask_data))
     print("Nonzero mask voxels:", np.count_nonzero(mask_data))
     pet_data = pet_image.get_fdata(dtype=np.float32)
-    lesion_values = pet_data[mask_data == 1]
+    labels, _ = ndimage.label(
+        mask_data == 1,
+        structure=ndimage.generate_binary_structure(3, 3)
+    )
+    selected_mask = np.isin(labels, [1, 3, 5])
+    lesion_values = pet_data[selected_mask]
+    if not lesion_values.size or not np.isfinite(lesion_values).all():
+        raise ValueError("Selected PET values are empty or non-finite.")
+    print("Pooled PET statistics use original Regions 1, 3 and 5 only.")
 
     print("Selected PET voxels:", lesion_values.size)
     print("All selected values finite:", np.isfinite(lesion_values).all())
@@ -124,7 +136,7 @@ def make_slice_figures(pet_image, ct_image, mask_data, lesion_values, slice_inde
     ax.hist(lesion_values, bins=30, edgecolor="black")
     ax.set_xlabel("SUV")
     ax.set_ylabel("Number of voxels")
-    ax.set_title("PET uptake within the full segmentation mask")
+    ax.set_title("PET uptake within selected Regions 1, 3 and 5")
 
     fig.tight_layout()
     fig.savefig(project_dir / "pet_suv_histogram.png", dpi=200)
@@ -206,6 +218,8 @@ def find_regions(pet_data, mask_data, project_dir):
         structure=connectivity
     )
 
+    if region_count != 5:
+        raise ValueError("Expected the five regions of this specific study.")
     print("Connected regions in the mask:", region_count)
     # Count voxels in each connected region
     region_sizes = np.bincount(region_labels.ravel())[1:]
@@ -218,6 +232,8 @@ def find_regions(pet_data, mask_data, project_dir):
     region_results = []
 
     for region_id in range(1, region_count + 1):
+        if region_id not in [1, 3, 5]:
+            continue
         values = pet_data[region_labels == region_id]
 
         region_results.append([
@@ -283,7 +299,8 @@ def make_region_views(pet_image, ct_image, mask_data, region_labels, region_coun
                 outline.T, levels=[0.5],
                 colors="red", linewidths=1
             )
-            ax.set_title(f"Region {region_id} | {name} | slice {z}")
+            status = " | EXCLUDED" if region_id in [2, 4] else ""
+            ax.set_title(f"Region {region_id} | {name} | slice {z}{status}")
             ax.axis("off")
 
     fig.tight_layout()
@@ -441,6 +458,8 @@ def test_all_region_masks(pet_data, region_labels, region_count, project_dir):
     structure = ndimage.generate_binary_structure(3, 1)
 
     for region_id in range(1, region_count + 1):
+        if region_id not in [1, 3, 5]:
+            continue
         region_mask = region_labels == region_id
         baseline_mean = float(np.mean(pet_data[region_mask]))
 
@@ -471,7 +490,7 @@ def test_all_region_masks(pet_data, region_labels, region_count, project_dir):
             ])
 
     with open(
-        project_dir / "all_regions_mask_sensitivity.csv",
+        project_dir / "selected_regions_mask_sensitivity.csv",
         "w", newline="", encoding="utf-8"
     ) as file:
         writer = csv.writer(file)
@@ -481,7 +500,7 @@ def test_all_region_masks(pet_data, region_labels, region_count, project_dir):
         ])
         writer.writerows(all_results)
 
-    print("Saved all_regions_mask_sensitivity.csv")
+    print("Saved selected_regions_mask_sensitivity.csv")
 
 
 def save_ct_statistics(ct_image, region_labels, region_count, project_dir):
@@ -490,6 +509,8 @@ def save_ct_statistics(ct_image, region_labels, region_count, project_dir):
     ct_results = []
 
     for region_id in range(1, region_count + 1):
+        if region_id not in [1, 3, 5]:
+            continue
         values = ct_data[region_labels == region_id]
 
         ct_results.append([
@@ -518,9 +539,36 @@ def save_ct_statistics(ct_image, region_labels, region_count, project_dir):
 
 def main():
     project_dir = Path(__file__).resolve().parent
-    data_dir = project_dir / "pet-ct-radiomicsdataPETCT0011f3deaf"
+    studies = list((project_dir / "nifti_defaced").rglob("SUV_series_start.nii.gz"))
+    if len(studies) != 1:
+        raise ValueError("Expected one series-start SUV file.")
+    data_dir = studies[0].parent
+    project_dir = project_dir / "results_defaced"
+    project_dir.mkdir(exist_ok=True)
+    (project_dir / "analysis_notes.txt").write_text(
+        "Patient: PETCT_0011f3deaf\n"
+        f"Input study: {data_dir}\n"
+        "Source: IDC defaced DICOM, converted locally.\n"
+        "SUV file: SUV_series_start.nii.gz\n"
+        "SUV reference: SeriesTime, checked against earliest AcquisitionTime.\n"
+        "Included original region IDs: 1, 3, 5. Excluded: 2, 4 (defacing).\n"
+        "Overview figures and region_locations.csv retain all five regions for context.\n"
+        "Pooled PET statistics and histogram include only Regions 1, 3, 5.\n"
+        "Slice voxel counts describe the supplied full segmentation.\n"
+        "Sensitivity CSV contains selected regions only.\n"
+        "Dilation may include neighbouring or defaced voxels and needs visual review.\n"
+        "This conversion does not reproduce the original NIfTI SUV values.\n",
+        encoding="utf-8"
+    )
 
     pet_image, ct_image, mask_image = load_images(data_dir)
+    for image in [ct_image, mask_image]:
+        if image.shape != pet_image.shape or not np.allclose(
+            image.affine, pet_image.affine, rtol=0, atol=1e-4
+        ):
+            raise ValueError("Image grids do not match.")
+    if not np.isin(np.asarray(mask_image.dataobj), [0, 1]).all():
+        raise ValueError("Expected a binary mask.")
     pet_data, mask_data, lesion_values, mask_slices, slice_index = save_mask_statistics(
         pet_image, mask_image, project_dir
     )

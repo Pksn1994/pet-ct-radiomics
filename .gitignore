@@ -1,10 +1,17 @@
-# Python environment and cache
 .venv/
 __pycache__/
 *.pyc
 
-# Imaging data
+# Original and converted scan data
+fdg_pet_ct_lesions/
+dicom_sorted/
+nifti_defaced/
 pet-ct-radiomicsdata*/
+*.dcm
 *.nii
 *.nii.gz
-*.dcm
+
+# Download manifests and repository ZIP copies
+idc_file_id_manifest_*.txt
+pet-ct-radiomics-main/
+pet-ct-radiomics-main.zip
