@@ -206,7 +206,12 @@ For Region 3:
 
 These measurements describe different sets of voxels from the same region. They do not establish clinical significance or robustness across patients.
 
-The current CT comparison is saved in `results_defaced/ct_feature_sensitivity_linear.csv`. The older `ct_region_statistics.csv` and `ct_feature_sensitivity.csv`, if present, use the earlier CT processing and include Region 5. They are diagnostic or superseded outputs and should not be used as the current CT findings. Running `inspect_images.py` still regenerates the older CT summary, so the separate linear comparison script is required for the current CT results.
+The current CT comparison is saved in `results_defaced/ct_feature_sensitivity_linear.csv`. The older `ct_region_statistics.csv` and `ct_feature_sensitivity.csv`, if present, use the earlier CT processing and include Region 5. They are diagnostic or superseded outputs and should not be used as the current CT findings.
+
+The main script now reads `CTres_linear.nii.gz` and saves CT statistics
+for Regions 1 and 3 in `ct_region_statistics_linear.csv`.
+The separate `compare_ct_features.py` script calculates the CT
+measurements after shrinking and expanding the masks.
 
 ![CT measurements after mask changes](results_defaced/ct_feature_sensitivity_linear.png)
 
