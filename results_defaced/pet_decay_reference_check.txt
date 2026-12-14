@@ -1,0 +1,13 @@
+PET decay-reference consistency check
+PET slices checked: 326
+Series dates: ['20030323']
+Series times: ['131023.000000']
+Private scan-start values: ['20030322131023.000000']
+Smallest reference offset: -0.263767 seconds
+Largest reference offset: 0.039512 seconds
+Largest absolute offset: 0.263767 seconds
+Frame timing and decay factors agree with the series reference within one second.
+
+This checks internal timing consistency only.
+It does not resolve the private-field date discrepancy.
+It does not independently validate absolute SUV calibration.
