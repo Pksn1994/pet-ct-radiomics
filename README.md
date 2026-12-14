@@ -1,326 +1,208 @@
 # PET/CT Radiomics
 
-I am learning to analyse PET/CT images and study how quantitative measurements change when preprocessing or segmentation settings are changed.
+I used one public PET/CT study to explore how segmentation boundaries and image-processing settings affect quantitative measurements. This is an independent learning project following my MSc in Applied Physics.
 
-I started with one study from the FDG-PET-CT-Lesions dataset. So far, I have calculated basic PET and CT intensity statistics and tested changes to the segmentation boundary. Texture features and comparisons between patients are still to be done.
+This version covers basic PET and CT intensity statistics, mask erosion and dilation, PET histogram entropy and a comparison of CT interpolation settings. It is a single-patient exploratory study. I have not calculated spatial texture features or built a clinical prediction model.
 
 ## Aim
 
-I want to investigate how image preprocessing and segmentation choices affect radiomic features. The current work compares basic PET and CT intensity measurements after changes to the mask boundary in one scan.
+I wanted to see how measurements change when I change the mask boundary or the way image intensities are grouped into histogram bins. I also checked the conversion from DICOM to NIfTI before interpreting the results.
 
-## Data used in the current analysis
+## Data and tools
 
-- Dataset: FDG-PET-CT-Lesions
-- Patient ID: `PETCT_0011f3deaf`
+I used the defaced DICOM release of **FDG-PET-CT-Lesions**, downloaded through the Imaging Data Commons on 12 December 2026.
+
+- Patient: `PETCT_0011f3deaf`
 - Study UID: `1.3.6.1.4.1.14519.5.2.1.4219.6651.389860614478618826979455610445`
-- Source: the defaced DICOM version available through the Imaging Data Commons (IDC)
-- Downloaded: 12 December 2026
-- Downloaded files: 391 CT images, 326 PET images, and one DICOM segmentation object containing 326 frames
-
-Dataset links:
-
-- [TCIA collection and access information](https://www.cancerimagingarchive.net/collection/fdg-pet-ct-lesions/)
-- [Dataset DOI](https://doi.org/10.7937/gkr0-xv29)
-- [Data paper](https://doi.org/10.1038/s41597-022-01718-3)
+- Download: 391 CT images, 326 PET images and one segmentation object with 326 frames
+- [Dataset and access information](https://www.cancerimagingarchive.net/collection/fdg-pet-ct-lesions/)
+- [Dataset DOI](https://doi.org/10.7937/gkr0-xv29) and [data paper](https://doi.org/10.1038/s41597-022-01718-3)
 - [IDC collection](https://portal.imaging.datacommons.cancer.gov/collections/fdg_pet_ct_lesions/)
 
-The defaced DICOM release is listed under CC BY 4.0. Please follow the dataset's citation and use requirements. The figures were generated from the dataset, with segmentation outlines added. Scan files are kept locally and are not included in this repository.
+The defaced DICOM release is listed under CC BY 4.0. Please follow the dataset's citation and use requirements. The scan files are not included in this repository. The figures were made from these images, with outlines added.
 
-I previously worked with the prepared NIfTI release. After losing my local copy, I downloaded the defaced DICOM version of the same study and converted it locally. The current analysis uses this version. Earlier results from the prepared NIfTI files are a separate analysis and should not be mixed with the current results.
+I used Python 3.12.3 in Ubuntu through WSL, with NumPy, pydicom, dicom2nifti, NiBabel, Nilearn, SciPy and Matplotlib. Package versions are recorded in `requirements-wsl.txt`. The conversion script was adapted from the dataset authors' [TCIA_processing code](https://github.com/lab-midas/TCIA_processing), provided under the MIT licence. Its attribution and licence should be retained when redistributing adapted code.
 
-## Tools
+I previously analysed the prepared NIfTI release. After losing my local copy, I downloaded and converted the defaced DICOM version of the same study. Earlier results at the repository root are separate from the current results in `results_defaced` and should not be mixed with them.
 
-- Python 3.12.3 in Ubuntu through WSL
-- NumPy for arrays and statistics
-- pydicom for reading DICOM headers and segmentation data
-- dicom2nifti for CT and PET conversion
-- NiBabel for NIfTI images
-- Nilearn for resampling CT to the PET grid
-- SciPy for connected regions, erosion and dilation
-- Matplotlib for figures
-- VS Code for editing and running the scripts
+## Conversion and checks
 
-`requirements-wsl.txt` records the WSL environment. It includes the conversion packages installed during this update. `requirements.txt` records the earlier Windows environment.
+I converted CT, PET and segmentation to NIfTI and resampled CT to the PET grid. The analysis reads `SUV_series_start.nii.gz` and `CTres_linear.nii.gz`. All three analysis images have dimensions of 400 × 400 × 326 and matching spatial transforms.
 
-The conversion script was adapted from the dataset authors' [TCIA_processing code](https://github.com/lab-midas/TCIA_processing). Their code is provided under the MIT licence. Attribution and the upstream licence should be retained when redistributing adapted code.
+The supplied mask contains 1,299 foreground voxels across 23 slices. Mapping the DICOM segmentation's foreground positions into the NIfTI grid reproduced all 1,299 voxels, with no missing, extra or out-of-grid voxels. The largest offset from a voxel centre was approximately 0.000027 voxels. This checks mask conversion geometry, not clinical segmentation accuracy or anatomical PET/CT alignment.
 
-## Work completed
+### SUV reference time
 
-- Checked that the CT, PET and segmentation belong to the same patient and study.
-- Arranged copies of the flat DICOM download into patient, study and series folders.
-- Converted CT, PET and segmentation to NIfTI.
-- Resampled CT to the PET grid.
-- Inspected the PET units and timing information used for SUV conversion.
-- Checked image shapes, spatial transforms, mask labels, and connected-region sizes.
-- Compared regional PET measurements with the earlier results.
-- Made PET and CT overview figures and closer views of the regions.
-- Excluded regions affected by defacing from the current statistics.
-- Repeated the mask-boundary experiment for the retained regions.
-- Compared mean, median, maximum, and standard deviation of SUV after mask changes.
-- Checked expanded PET masks for zero values, non-finite values, and overlap with other regions.
-- Compared continuous and linear CT resampling and excluded CT Region 5 after inspecting the cut through its mask.
-- Calculated CT mask-change measurements for Regions 1 and 3 using linear interpolation.
-- Saved new results separately in `results_defaced`.
+The PET images have units of BQML and report `DecayCorrection = START`. I calculated body-weight SUV using a weight of 68 kg, an injected activity of 327 MBq and a half-life of 6,586.2 seconds. I used the series reference time of 13:10:23, which matched the earliest acquisition time. The injection time was 12:10:00, giving 3,623 seconds and an SUV factor of approximately 0.000304477.
 
-## Conversion and SUV calculation
+Across all 326 PET slices, frame-reference times and decay factors agreed with the series reference within 0.264 seconds. However, the Siemens private scan-start field has a date one day earlier than the series date, despite the same time of day. I have not resolved this discrepancy. The timing check supports internal consistency but does not independently validate absolute SUV calibration. Absolute SUVs differ from the earlier prepared NIfTI results.
 
-The downloaded PET images have units of BQML. I calculated body-weight SUV using patient weight, injected activity, radionuclide half-life, and elapsed time after injection.
+### Regions used
 
-The PET images report `DecayCorrection = START`. Their acquisition times vary across slices. The first conversion used the acquisition time of a file selected by filename, which made the SUV factor depend on the selected file. I kept that conversion separate and generated `SUV_series_start.nii.gz` for the current analysis.
+I identified five connected regions using 26-connectivity in 3D. Region numbers are algorithm labels, not a ranking by size or confirmed separate clinical lesions.
 
-For this study, `SeriesTime` is 13:10:23 and matches the earliest acquisition time. The injection time is 12:10:00, giving 3,623 seconds between injection and the selected reference time. The recorded patient weight is 68 kg, injected activity is 327 MBq, and half-life is 6,586.2 seconds. The resulting SUV factor is approximately 0.000304477.
-
-This records the reference-time choice used in the current calculation. I have not independently validated the SUV conversion against a reference implementation or recovered the original prepared SUV volume. The absolute SUV values differ from the earlier NIfTI results.
-
-The conversion script generates `CT.nii.gz`, `PET.nii.gz`, `SEG.nii.gz`, `CTres.nii.gz` and an initial `SUV.nii.gz`. The current analysis instead reads `SUV_series_start.nii.gz` for PET and `CTres_linear.nii.gz` for CT. These are generated by `recalculate_suv.py` and `resample_ct_linear.py`.
-
-## Image and mask checks
-
-The resampled CT, PET and segmentation have dimensions of 400 × 400 × 326, matching spatial transforms and voxel spacing values of approximately 2.03642 × 2.03642 × 3.0.
-
-The source DICOM headers provide pixel spacing and slice thickness. The new SUV and segmentation NIfTI headers report unknown spatial units, while the resampled CT header reports mm. I have not yet made the unit metadata consistent across the converted files. Physical-volume and distance-based experiments are not included here.
-
-The supplied mask contains 1,299 voxels labelled 1 across 23 slices. Using 26-connectivity, which includes face-, edge- and corner-sharing neighbours, gives five connected regions.
-
-| Original region ID | Voxels | PET analysis | CT comparison |
+| Region | Original voxels | PET | CT |
 |---|---:|---|---|
 | 1 | 103 | Included | Included provisionally |
 | 2 | 59 | Excluded | Excluded |
 | 3 | 280 | Included | Included provisionally |
 | 4 | 41 | Excluded | Excluded |
-| 5 | 816 | Included | Excluded because a cut in CT content crosses the mask |
+| 5 | 816 | Included | Excluded |
 
-Region IDs are assigned by the connected-component algorithm. They are not a ranking by size and do not automatically identify separate clinical lesions.
+PET content was removed within Regions 2 and 4. Region 5 was also excluded from CT because a sharp cut in CT content crossed its mask. I excluded whole regions rather than selectively deleting low-valued voxels.
 
-Region 2 has 48 zero-valued PET voxels within its mask. All 41 PET voxels in Region 4 are zero. The overview figure also shows removed image content in these regions. I excluded the complete regions rather than removing individual zero-valued voxels from their statistics.
-
-The retained original masks contain 1,199 voxels in total. Regions 1, 3 and 5 have no zero-valued PET voxels within their original masks. I also checked the expanded PET masks. Their added voxels contained no zero PET values or overlap with another labelled region, and all expanded-mask PET values were finite. This screening does not prove that the images are unaffected by every processing step.
-
-Matching shapes and transforms do not prove anatomical alignment. The plots provide visual checks on selected slices.
+Expanded PET masks for Regions 1, 3 and 5 contained no non-finite values. Their added voxels had no zero PET values or overlap with another labelled region. These checks do not establish that all image content and alignment are correct.
 
 ![PET and CT region views](results_defaced/pet_ct_regions.png)
 
-This diagnostic figure retains all five regions for context. Exclusions are marked separately for each modality: PET excludes Regions 2 and 4, while CT excludes Regions 2, 4 and 5. The CT panels use linear-resampled CT. PET is shown on the left and CT on the right. Each region is shown on the slice containing its most mask voxels. Crops cover different areas, so they are not all at the same scale.
+PET is on the left and linear-resampled CT on the right. All regions remain visible for context, with exclusions marked separately for each modality. Each region is shown on its slice with the most mask voxels. Crops are not all at the same scale. Slice indices start at zero.
 
-## PET statistics for the retained regions together
+## Settings
 
-These measurements combine the original masks of Regions 1, 3 and 5. They do not describe the complete supplied mask.
+| Step | Setting |
+|---|---|
+| Connected components | 26-connectivity in 3D |
+| Mask changes | One erosion or dilation step using face-sharing neighbours |
+| Histogram bin widths | 0.25, 0.5 and 1.0 SUV, common origin of zero |
+| Entropy | `-sum(p * log2(p))`, occupied-bin frequencies, no sample-size bias correction |
+| Standard deviation | Population calculation, NumPy default |
+| Current CT resampling | Linear interpolation to the PET grid, fill value −1,024 |
+| PET / CT overview display | 0–10 SUV / −150 to 250 CT intensity units |
 
-| Measurement | Value |
-|---|---:|
-| Voxels | 1,199 |
-| Mean SUV | 6.407161 |
-| Median SUV | 5.097994 |
-| Maximum SUV | 19.113062 |
-| Standard deviation | 3.815290 |
+Measurements use unclipped image values. Erosion and dilation follow the voxel grid and do not move boundaries by a uniform distance in millimetres. New SUV and mask NIfTI headers report unknown spatial units, while the CT header reports mm. I have not made this metadata consistent or reported physical volumes.
 
-All selected PET values were finite. Standard deviation uses NumPy's default population calculation.
+## PET results
 
-![PET histogram for retained regions](results_defaced/pet_suv_histogram.png)
+The retained original PET masks contain 1,199 voxels in total. Their pooled mean SUV was **6.407161**, median **5.097994**, maximum **19.113062** and standard deviation **3.815290**. All selected values were finite.
 
-Regional measurements are saved in `results_defaced/pet_region_statistics.csv`.
+### Mask changes
 
-## Testing changes to the mask boundary
+Mean and median SUV increased after shrinking and decreased after expanding in all three retained regions. The median changed more than the mean in these comparisons. Maximum SUV stayed unchanged because a highest-value voxel remained within each smaller mask and expansion added no higher value. This does not establish general robustness of maximum SUV.
 
-I used one erosion step to shrink each retained region and one dilation step to expand it. Both operations used face-sharing neighbours in 3D. Each region was changed independently.
+![PET measurements after mask changes](results_defaced/pet_feature_sensitivity.png)
 
 For Region 5:
 
-| Mask | Voxels | Mean SUV | Change from original |
+| Mask | Voxels | Mean SUV | Change |
 |---|---:|---:|---:|
 | Smaller | 432 | 9.964 | +40.28% |
-| Original | 816 | 7.103 | 0% |
+| Original | 816 | 7.103 | 0.00% |
 | Larger | 1,305 | 5.016 | −29.38% |
 
-![Mask changes for Region 5](results_defaced/region5_mask_changes.png)
+Shrinking left only 19 voxels in Region 1. Changes in included tissue and sample size therefore matter when interpreting the results. Percentage changes for the retained regions matched the earlier analysis to rounding, but a common SUV scale factor cancels in percentage changes, so this is not an independent calibration check.
 
-Blue shows the smaller mask, red the original and green the larger mask. The figure shows slice 298. Measurements use the full 3D masks, with unclipped PET values. The PET display range is 0–10 SUV.
+### Bin width and histogram entropy
 
-Results for all three retained regions:
+I first kept the masks unchanged and varied the bin width. Histogram entropy decreased as bins became wider in all three regions.
 
-| Region | Mean SUV change after shrinking | Mean SUV change after expanding |
-|---|---:|---:|
-| 1 | +108.22% | −44.97% |
-| 3 | +57.54% | −33.95% |
-| 5 | +40.28% | −29.38% |
+![PET entropy at different bin widths](results_defaced/pet_discretization.png)
 
-Mean SUV increased after shrinking and decreased after expanding in these regions. Shrinking left only 19 voxels in Region 1, 85 in Region 3 and 432 in Region 5. The change in included tissue must therefore be considered alongside the percentage changes.
+I then repeated the calculation for smaller, original and larger masks. Differences below are relative to the original mask at the same bin width.
 
-These percentage changes match the earlier analysis to rounding for the retained regions, although the absolute SUVs differ. A common multiplicative SUV factor cancels in a percentage change. This agreement does not independently validate the SUV calibration.
+![PET entropy after mask changes](results_defaced/pet_entropy_mask_sensitivity.png)
 
-The operations follow the voxel grid. They do not move the boundary by a uniform distance in millimetres. The expanded PET masks passed the zero-value, finite-value and neighbouring-region screening described above. CT content must be assessed separately.
+For Region 1, shrinking changed entropy by **−1.0477 bits** at 0.25 SUV and **+0.0181 bits** at 1.0 SUV. Even the direction of the difference depended on bin width in this example. The smaller mask contained only 19 voxels, so sample size also affects interpretation. Histogram entropy describes the intensity distribution, not the spatial arrangement of voxels or tumour biology.
 
-## Comparing PET measurements after mask changes
+## CT results
 
-I repeated the mask experiment using the mean, median, maximum, and
-standard deviation of SUV for Regions 1, 3, and 5.
+The first CT resampling used continuous interpolation. It introduced values outside the source range: approximately −1,378 to 3,185 compared with −1,024 to 3,023 in the source CT. Linear interpolation avoided this overshoot, giving a range of −1,024 to approximately 2,913.
 
-![PET feature sensitivity](results_defaced/pet_feature_sensitivity.png)
+Changing interpolation did not explain the whole Region 5 difference from the earlier release. Its mean was 10.56 with continuous interpolation and 11.73 with linear interpolation, compared with 70.33 previously. Inspection showed 37 voxels near −1,024 along a sharp cut inside the mask. This suggested removed content, although the exact origin of the cut was not established. I therefore excluded Region 5 from CT analysis.
 
-The median changed more than the mean in all three regions, for both
-shrinking and expanding. Maximum SUV stayed unchanged because a
-highest-value voxel remained inside each smaller mask and no higher
-value was added by expansion. This does not show that maximum SUV
-is generally robust to segmentation changes.
+I compared mean, median, minimum, maximum and standard deviation for Regions 1 and 3 using linear-resampled CT. I used signed intensity differences, since percentage changes are difficult to interpret for negative or near-zero baselines.
 
-Standard deviation changed in different directions across the regions.
-The smaller masks also contained fewer voxels, especially Region 1,
-which was reduced from 103 to 19 voxels.
+![CT measurements after mask changes](results_defaced/ct_feature_sensitivity_linear.png)
 
-These results describe three regions from one scan. The full values
-and percentage changes are saved in
-`results_defaced/pet_feature_sensitivity.csv`.
-
-I used `compare_pet_features.py` to calculate the measurements and
-`plot_feature_sensitivity.py` to make the figure.
-## Testing PET intensity bin widths
-
-I calculated histogram entropy using SUV bin widths of 0.25, 0.5
-and 1.0 for Regions 1, 3, and 5. I kept the original masks unchanged
-and used bins with a common origin of zero.
-
-![PET histogram entropy](results_defaced/pet_discretization.png)
-
-Entropy decreased as the bins became wider in all three regions.
-Wider bins group more intensity values together, so the result
-depends on how the histogram is defined.
-
-This is histogram entropy, which describes the intensity distribution.
-It does not measure the spatial arrangement of voxels or establish
-differences in tumour biology.
-
-The results are saved in `results_defaced/pet_discretization.csv`.
-
-
-## CT measurements and mask changes
-
-I repeated the mask experiment using CT intensity. For this comparison, I used Regions 1 and 3. Region 5 remains in the PET experiment but is excluded from the CT comparison.
-
-### Why I excluded Region 5 from CT
-
-The locally converted CT gave a much lower mean for Region 5 than the earlier prepared NIfTI file. I checked the image rather than treating this as a change in tissue intensity.
-
-With the first, continuous interpolation setting, the source CT range of −1,024 to 3,023 became approximately −1,378 to 3,185 after resampling. This showed that resampling had introduced values outside the source range.
-
-I then resampled the same CT to the same PET grid using linear interpolation. The resulting range was −1,024 to approximately 2,913, without the overshoot below the source minimum. However, the Region 5 mean remained low, changing from 10.56 with continuous interpolation to 11.73 with linear interpolation. The earlier prepared NIfTI result was 70.33. Interpolation alone therefore did not explain the difference.
-
-In the linear-resampled CT, 37 voxels inside Region 5 were near −1,024. A view of slice 301 showed these voxels along a sharp cut through the anatomy inside the mask. This suggests removed image content, although I have not established the exact origin of the cut. I excluded the whole region from CT analysis rather than removing selected low-valued voxels.
-
-Regions 1 and 3 are retained provisionally. Their inclusion does not mean that alignment or image integrity has been fully validated.
-
-### Current CT comparison
-
-`compare_ct_features.py` reads `CTres_linear.nii.gz` and calculates mean, median, minimum, maximum and population standard deviation for the smaller, original and larger masks of Regions 1 and 3.
-
-I report signed differences in CT intensity units. Percentage changes would be difficult to interpret when the original value is negative or close to zero. Display limits are not applied to these calculations.
+Mean and median CT intensity increased after shrinking and decreased after expanding in both regions. Expanding Region 3 also lowered its minimum and increased its standard deviation. The chart panels use different vertical scales.
 
 For Region 3:
 
-| Mask | Voxels | Mean CT intensity | Difference from original |
+| Mask | Voxels | Mean CT intensity | Difference |
 |---|---:|---:|---:|
 | Smaller | 85 | 16.70 | +24.51 |
 | Original | 280 | −7.81 | 0.00 |
 | Larger | 558 | −53.20 | −45.39 |
 
-These measurements describe different sets of voxels from the same region. They do not establish clinical significance or robustness across patients.
-
-The current CT comparison is saved in `results_defaced/ct_feature_sensitivity_linear.csv`. The older `ct_region_statistics.csv` and `ct_feature_sensitivity.csv`, if present, use the earlier CT processing and include Region 5. They are diagnostic or superseded outputs and should not be used as the current CT findings.
-
-The main script now reads `CTres_linear.nii.gz` and saves CT statistics
-for Regions 1 and 3 in `ct_region_statistics_linear.csv`.
-The separate `compare_ct_features.py` script calculates the CT
-measurements after shrinking and expanding the masks.
-
-![CT measurements after mask changes](results_defaced/ct_feature_sensitivity_linear.png)
-
-Mean and median CT intensity increased after shrinking and decreased
-after expanding in both regions. Expanding Region 3 also lowered its
-minimum intensity and increased its standard deviation.
-
-These are signed differences in CT intensity units, not percentages.
-The panels use different vertical scales. The results describe two
-regions from one scan.
+CT Regions 1 and 3 are retained provisionally. The current CT files are `ct_region_statistics_linear.csv` and `ct_feature_sensitivity_linear.csv`. Older CT summaries without `linear` in their names are superseded diagnostic outputs.
 
 ## Running the workflow
 
-The scripts currently expect this specific study. The input data folders are beside the scripts in the main project folder.
+The scripts currently expect this specific study. Download its CT, PT and SEG series from the IDC collection, using the patient and study identifiers above, and save the flat DICOM download in `fdg_pet_ct_lesions` beside the scripts.
 
-The flat IDC download is stored in `fdg_pet_ct_lesions`. `prepare_dicoms.py` copies these files into `dicom_sorted`, arranged by patient ID, study UID and series UID. The original download is retained.
-
-From the project folder in Ubuntu, create an environment if needed:
+In Ubuntu, create an environment and install the recorded packages:
 
 ```bash
 python3 -m venv ~/pet-ct-radiomics-venv
-~/pet-ct-radiomics-venv/bin/python -m pip install numpy scipy nibabel matplotlib pydicom dicom2nifti tqdm nilearn
+~/pet-ct-radiomics-venv/bin/python -m pip install -r requirements-wsl.txt
 ```
 
-Run the preparation and conversion steps in order:
+Run preparation and conversion in order:
 
 ```bash
 ~/pet-ct-radiomics-venv/bin/python prepare_dicoms.py
 ~/pet-ct-radiomics-venv/bin/python tcia_dicom_to_nifti.py ./dicom_sorted ./nifti_defaced
 ~/pet-ct-radiomics-venv/bin/python recalculate_suv.py
 ~/pet-ct-radiomics-venv/bin/python resample_ct_linear.py
+```
+
+Then run the analysis and plotting scripts:
+
+```bash
 ~/pet-ct-radiomics-venv/bin/python inspect_images.py
 ~/pet-ct-radiomics-venv/bin/python compare_pet_features.py
 ~/pet-ct-radiomics-venv/bin/python plot_feature_sensitivity.py
 ~/pet-ct-radiomics-venv/bin/python compare_ct_features.py
 ~/pet-ct-radiomics-venv/bin/python plot_ct_sensitivity.py
+~/pet-ct-radiomics-venv/bin/python test_pet_discretization.py
+~/pet-ct-radiomics-venv/bin/python plot_pet_discretization.py
+~/pet-ct-radiomics-venv/bin/python test_pet_entropy_masks.py
+~/pet-ct-radiomics-venv/bin/python plot_pet_entropy_masks.py
 ```
 
-On my laptop, the analysis can also be run from PowerShell:
+The conversion checks are `check_seg_geometry.py`, `check_pet_reference.py`, `check_pet_decay.py` and `check_expanded_masks.py`. Run them with the same environment. They check specific properties and do not certify the full conversion.
+
+On my laptop, commands can also be run from PowerShell, for example:
 
 ```powershell
 wsl /home/footuser/pet-ct-radiomics-venv/bin/python ./inspect_images.py
 ```
 
-Other users need to replace the environment path with their own. Figures are saved as PNG files without opening plot windows.
+Replace the environment path with your own. The scripts save figures without opening plot windows. `analyse_defaced.py`, if present, is an earlier duplicate and is not required.
 
-`check_dicoms.py` and `check_nifti.py` were used during recovery and conversion checks. The current main analysis is `inspect_images.py`. `analyse_defaced.py`, if present, is a duplicate from the update and is not required by the workflow.
+## Main outputs
 
-## Current output files
+Current outputs are saved in `results_defaced`.
 
-All files below are inside `results_defaced`.
-
-| File | Contents |
+| Files | Contents |
 |---|---|
-| `analysis_notes.txt` | Input files, PET and CT region selections, and processing notes |
-| `pet_mask_statistics.csv` | Pooled PET statistics for Regions 1, 3 and 5 |
-| `pet_region_statistics.csv` | PET statistics for Regions 1, 3 and 5 |
-| `ct_feature_sensitivity_linear.csv` | Current linear CT mask comparison for Regions 1 and 3 |
-| `pet_feature_sensitivity.csv` | Four PET measurements and percentage changes for Regions 1, 3 and 5 |
-| `pet_feature_sensitivity.png` | PET measurement comparison chart |
-| `ct_region_statistics_linear.csv` | Current linear CT statistics for Regions 1 and 3 |
-| `ct_feature_sensitivity_linear.png` | CT measurement comparison chart |
-| `region5_mask_sensitivity.csv` | Region 5 erosion and dilation experiment |
-| `selected_regions_mask_sensitivity.csv` | Experiments for Regions 1, 3 and 5 |
-| `mask_voxels_per_slice.csv` | Voxel counts for the complete supplied mask |
-| `region_locations.csv` | Slice locations for all five supplied regions |
-| `ct_mask_slice296.png` | CT slice with the supplied mask outline |
-| `ct_mask_all_slices.png` | CT overview retaining all supplied regions |
-| `pet_mask_all_slices.png` | PET overview retaining all supplied regions |
-| `pet_ct_regions.png` | Diagnostic views of all five regions, with exclusions marked |
-| `pet_suv_histogram.png` | Uptake distribution for Regions 1, 3 and 5 |
-| `region5_mask_changes.png` | Region 5 mask outlines on slice 298 |
+| `analysis_notes.txt` | Input files, region selections and settings |
+| `pet_mask_statistics.csv`, `pet_region_statistics.csv` | Pooled and regional PET statistics |
+| `selected_regions_mask_sensitivity.csv`, `region5_mask_sensitivity.csv` | Mean SUV after mask changes |
+| `pet_feature_sensitivity.csv` and `.png` | PET measurement comparison |
+| `pet_discretization.csv` and `.png` | Entropy at different bin widths |
+| `pet_entropy_mask_sensitivity.csv` and `.png` | Combined entropy experiment |
+| `ct_region_statistics_linear.csv` | CT statistics for Regions 1 and 3 |
+| `ct_feature_sensitivity_linear.csv` and `.png` | CT mask-change comparison |
+| `pet_decay_reference_check.txt` | Internal timing check and its limits |
+| `pet_ct_regions.png`, `region_locations.csv` | Region views and slice locations for all five regions |
+| `mask_voxels_per_slice.csv` | Counts for the complete supplied mask |
 
-Earlier files at the repository root belong to the previously prepared NIfTI analysis. They are not outputs of the current workflow. Figures in this README link to `results_defaced`.
+The main script also saves PET and CT slice overviews, a PET histogram and the Region 5 mask-change figure. Overviews retain excluded regions for context.
 
 ## Limitations
 
-- One scan from one patient is included. Regions from the same scan are not independent patient samples.
-- PET excludes Regions 2 and 4. CT also excludes Region 5 because a sharp cut crosses its mask. The remaining CT regions are retained provisionally.
-- The local SUV conversion has not been independently validated, and absolute values differ from the earlier release.
-- Mask conversion follows the dataset authors' orientation procedure. A full check of DICOM segmentation frame geometry is still needed before extending the converter to other studies.
-- Expanded PET masks passed a basic zero-value and overlap screening. This is not a full assessment of defacing or CT coverage.
-- The NIfTI spatial-unit metadata needs to be made consistent with the source geometry before physical measurements are reported.
-- Current measurements are basic intensity statistics. Texture features and broader robustness tests are still needed. The CT interpolation comparison is a small initial preprocessing experiment.
-- No clinical prediction model has been built.
+- This is one scan. Regions from the same patient are not independent patient samples.
+- Defacing removed image content. CT region selection remains provisional, and anatomical alignment and coverage have not been fully validated.
+- Absolute SUV calibration is not independently validated. The private-field date discrepancy remains unresolved.
+- Mask foreground geometry matched for this study, but the dataset-specific converter has not been validated for other studies.
+- Erosion and dilation changed voxel counts substantially. Histogram entropy also depends on bin width and sample size.
+- Spatial-unit metadata remains inconsistent. No physical-volume or uniform-distance boundary measurements are reported.
+- No clinical conclusions, prediction model or general claim of feature robustness is made.
 
-## Next steps
+## Conclusion
 
-- Validate the SUV reference-time calculation and segmentation geometry.
-- Complete the CT image-content and coverage review for the retained masks.
-- Make spatial-unit metadata consistent and document the source of the units.
-- Simplify the remaining scripts and archive superseded outputs. The main script now uses the current CT exclusions and linear interpolation.
-- Extract additional radiomic features using recorded settings.
-- Extend the analysis to more patients and compare preprocessing choices.
+In this scan, changing the mask boundary changed several PET and CT measurements. PET entropy also depended on histogram bin width, and combining the two settings sometimes changed the direction of the measured difference.
+
+The conversion work showed why numerical checks need to be considered alongside the images. Linear CT interpolation removed overshoot but could not restore missing image content. Checking DICOM geometry supported the mask conversion, while the PET timing check supported internal consistency without establishing absolute SUV calibration.
+
+The planned experiments for this single-patient version are complete. Future work could include independent SUV validation, fuller CT coverage review, consistent spatial units, spatial texture features and more patients. The present results are exploratory and are not intended for clinical decisions.
