@@ -177,6 +177,23 @@ I used `compare_pet_features.py` to calculate the measurements and
 ## CT measurements and mask changes
 
 I repeated the mask experiment using CT intensity. For this comparison, I used Regions 1 and 3. Region 5 remains in the PET experiment but is excluded from the CT comparison.
+## Testing PET intensity bin widths
+
+I calculated histogram entropy using SUV bin widths of 0.25, 0.5
+and 1.0 for Regions 1, 3 and 5. I kept the original masks unchanged
+and used bins with a common origin of zero.
+
+![PET histogram entropy](results_defaced/pet_discretization.png)
+
+Entropy decreased as the bins became wider in all three regions.
+Wider bins group more intensity values together, so the result
+depends on how the histogram is defined.
+
+This is histogram entropy, which describes the intensity distribution.
+It does not measure the spatial arrangement of voxels or establish
+differences in tumour biology.
+
+The results are saved in `results_defaced/pet_discretization.csv`.
 
 ### Why I excluded Region 5 from CT
 
