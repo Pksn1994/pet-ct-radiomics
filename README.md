@@ -295,7 +295,7 @@ Earlier files at the repository root belong to the previously prepared NIfTI ana
 - Mask conversion follows the dataset authors' orientation procedure. A full check of DICOM segmentation frame geometry is still needed before extending the converter to other studies.
 - Expanded PET masks passed a basic zero-value and overlap screening. This is not a full assessment of defacing or CT coverage.
 - The NIfTI spatial-unit metadata needs to be made consistent with the source geometry before physical measurements are reported.
-- Current measurements are basic intensity statistics. Texture features and wider robustness tests are still to be done. The CT interpolation comparison is a small initial preprocessing experiment.
+- Current measurements are basic intensity statistics. Texture features and broader robustness tests are still needed. The CT interpolation comparison is a small initial preprocessing experiment.
 - No clinical prediction model has been built.
 
 ## Next steps
