@@ -206,3 +206,18 @@ In this scan, changing the mask boundary changed several PET and CT measurements
 The conversion work showed why numerical checks need to be considered alongside the images. Linear CT interpolation removed overshoot but could not restore missing image content. Checking DICOM geometry supported the mask conversion, while the PET timing check supported internal consistency without establishing absolute SUV calibration.
 
 The planned experiments for this single-patient version are complete. Future work could include independent SUV validation, fuller CT coverage review, consistent spatial units, spatial texture features and more patients. The present results are exploratory and are not intended for clinical decisions.
+
+## Future extensions
+
+- Repeat the analysis with more patients to study variation between cases.
+- Independently validate the SUV calculation and investigate the date discrepancy.
+- Review PET/CT alignment and CT coverage more fully.
+- Confirm spatial units before calculating region volumes or testing
+  boundary changes defined in millimetres.
+- Compare additional resampling and intensity-discretization settings.
+- Extract spatial texture features with clearly recorded settings.
+- Simplify the scripts so the same workflow can be applied to multiple studies.
+
+The planned experiments for this single-patient exploratory version
+are complete. These extensions would support a broader assessment
+of measurement sensitivity.
